@@ -8,7 +8,10 @@ APP_ID=org.popshare.FilesShares
 APPLET="$APP_DIR/cosmic-applet/bin/pop-share-applet"
 
 if [ "$(uname -m)" != x86_64 ] || [ ! -x "$APPLET" ]; then
-    "$APP_DIR/build-applet.sh"
+    if ! "$APP_DIR/build-applet.sh"; then
+        printf 'The offline build failed. Ensure Rust and the cached build dependencies are available.\n' >&2
+        exit 1
+    fi
 fi
 
 "$APP_DIR/install.sh"

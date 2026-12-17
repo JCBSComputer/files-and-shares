@@ -13,6 +13,8 @@ install -d "$LIB_DIR/discovery-setup"
 install -m 755 "$APP_DIR/install-windows-discovery.sh" "$LIB_DIR/discovery-setup/install-windows-discovery.sh"
 install -m 755 "$APP_DIR/windows-discovery.py" "$LIB_DIR/discovery-setup/windows-discovery.py"
 install -m 644 "$APP_DIR/windows-discovery.service" "$LIB_DIR/discovery-setup/windows-discovery.service"
+install -m 644 "$APP_DIR/wsdd" "$LIB_DIR/discovery-setup/wsdd"
+install -m 644 "$APP_DIR/wsdd-copyright" "$LIB_DIR/discovery-setup/wsdd-copyright"
 cat > "$BIN_DIR/pop-share-manager" <<EOF
 #!/bin/sh
 exec /usr/bin/python3 "$LIB_DIR/pop_share_manager.py" "\$@"

@@ -109,19 +109,7 @@ pub fn manager_script() -> PathBuf {
     if let Some(script) = std::env::var_os("POP_SHARE_MANAGER_SCRIPT") {
         return PathBuf::from(script);
     }
-    let installed = home().join(".local/lib/pop-share-manager/pop_share_manager.py");
-    if installed.is_file() {
-        installed
-    } else {
-        #[cfg(not(feature = "flatpak"))]
-        {
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../pop_share_manager.py")
-        }
-        #[cfg(feature = "flatpak")]
-        {
-            installed
-        }
-    }
+    home().join(".local/lib/pop-share-manager/pop_share_manager.py")
 }
 
 fn in_flatpak() -> bool {
@@ -254,8 +242,7 @@ fn launch_checked(mut command: Command) -> Result<(), String> {
     std::thread::spawn(move || {
         if let Ok(status) = child.wait() {
             if !status.success() {
-                let detail = receiver.recv_timeout(Duration::from_millis(200)).unwrap_or_default();
-                eprintln!("Files & Shares exited with {status}: {detail}");
+                eprintln!("Files & Shares exited with {status}");
             }
         }
     });

@@ -20,10 +20,22 @@ The applet needs the Freedesktop 25.08 runtime. If it is unavailable, add
 [Flathub](https://flathub.org/) to your user Flatpak installation first.
 The host needs Python GTK 4 bindings and Samba for share management.
 
+The repository was re-signed for this release. To update an existing
+installation, import the new public key into its existing remote first.
+Find the remote name with `flatpak remotes --user`, then run
+`flatpak remote-modify --user --gpg-import=flatpak/files-and-shares.gpg REMOTE_NAME`
+from the project directory. Replace `REMOTE_NAME` with that remote's name.
+Then update Files & Shares through the store or with Flatpak.
+
 The applet requests permission to run host commands through
 `org.freedesktop.Flatpak` so it can browse host files and manage Samba.
 Administrator actions still use the system authentication prompt. It reads
 the current device's account, hostname, addresses and shares at runtime.
+There is no telemetry or upload service. Saved locations and share caches
+are stored in the current user's private configuration and cache directories.
+The app connects to SMB locations or creates shares only when requested.
+Existing Samba services follow their system configuration. The desktop app
+disables GTK's recent-file history for its file chooser.
 
 ## Build a local Flatpak repository
 
@@ -34,8 +46,8 @@ chmod +x ./*.sh flatpak/build-local.sh
 ./flatpak/build-local.sh /path/to/new-output-directory
 ```
 
-Building requires Rust, GnuPG, Flatpak and the
-`org.freedesktop.Sdk//25.08` runtime. Import the generated
+Building requires Rust, cached Cargo dependencies, GnuPG, Flatpak and the
+`org.freedesktop.Sdk//25.08` runtime. Builds run offline. Import the generated
 `files-and-shares.flatpakrepo` in COSMIC Store and keep its adjacent `repo`
 directory in place. Each build creates a new signing key and discards the
 private key afterward. For ongoing updates, use a retained release signing
@@ -58,7 +70,10 @@ Open **COSMIC Settings → Desktop → Panel → Configure panel applets → Add
 
 Click the panel icon to browse folders, view shares, and connect to saved network locations. The popup also opens the desktop manager for file actions, sharing, and network settings.
 
-The applet binary is built for x86_64 Linux. To build it from source, run `./build-applet.sh`. Building requires Rust and the libcosmic build dependencies. The build uses Cargo's locked dependencies and stores its build cache under `~/.cache/pop-share-manager` by default.
+The included applet binary is built for x86_64 Linux. To build it from source,
+run `./build-applet.sh`. Building requires Rust and cached libcosmic build
+dependencies. The build runs offline and stores its cache under
+`~/.cache/pop-share-manager` by default.
 
 After rebuilding, run `./install-applet.sh` again. Remove and re-add the applet in COSMIC Settings to load the updated executable.
 
@@ -112,8 +127,9 @@ or **Start discovery** when offered.
 
 To advertise the Samba server in Windows File Explorer’s **Network** view, run
 `./install-windows-discovery.sh`. It installs a user service using the system
-`wsdd` or the Pop!_OS/Ubuntu package downloaded by APT. The service runs while
-the user is logged in and advertises only physical network interfaces.
+`wsdd` or the bundled copy without downloading anything. The service runs
+while the user is logged in and advertises the device's name and address on
+physical local network interfaces. Discovery is enabled only when requested.
 
 For direct access, enter the share’s Windows path in File Explorer’s address
 bar or in **Map network drive**. For example, `\\server\Photos`.

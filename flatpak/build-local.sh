@@ -31,7 +31,7 @@ print("build.rustflags=" + json.dumps(flags))
 PY
 )
 CARGO_TARGET_DIR="$TARGET_DIR" cargo --config "$REMAP_CONFIG" build --manifest-path "$PROJECT/cosmic-applet/Cargo.toml" \
-    --release --locked --features flatpak
+    --release --locked --offline --features flatpak
 flatpak build-init --arch=x86_64 "$WORK/build" "$APP_ID" org.freedesktop.Sdk org.freedesktop.Platform 25.08
 install -Dm755 "$TARGET_DIR/release/pop-share-applet" "$WORK/build/files/libexec/pop-share-applet"
 install -Dm755 "$PROJECT/flatpak/pop-share-applet" "$WORK/build/files/bin/pop-share-applet"

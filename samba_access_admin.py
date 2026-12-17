@@ -209,6 +209,9 @@ def disconnect_blocked(allow, deny):
 def load_state():
     if not STATE.exists():
         return {"network": None, "shares": {}}
+    if STATE.is_symlink():
+        raise ValueError("The managed state must be a regular file.")
+    STATE.chmod(0o600)
     return json.loads(STATE.read_text())
 
 
@@ -299,14 +302,14 @@ def commit(state):
     try:
         atomic_write(INCLUDE, generated)
         atomic_write(CONFIG, main, mode)
-        atomic_write(STATE, json.dumps(state, indent=2) + "\n")
+        atomic_write(STATE, json.dumps(state, indent=2) + "\n", 0o600)
         checked(["/usr/bin/systemctl", "reload", "smbd"])
     except Exception:
         for path, content in previous.items():
             if content is None:
                 path.unlink(missing_ok=True)
             else:
-                atomic_write(path, content, mode if path == CONFIG else 0o644)
+                atomic_write(path, content, mode if path == CONFIG else 0o600 if path == STATE else 0o644)
         run(["/usr/bin/systemctl", "reload", "smbd"])
         raise
 

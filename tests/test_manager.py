@@ -34,13 +34,77 @@ class ManagerTests(unittest.TestCase):
                 patch.object(manager.subprocess, "run", side_effect=network_result),
                 patch.object(manager.pwd, "getpwuid", return_value=SimpleNamespace(pw_name=username)),
                 patch.object(manager.socket, "gethostname", return_value=hostname),
-                patch.object(manager, "samba_user_sid", return_value=""),
+                patch.object(manager, "samba_user_sid") as lookup,
                 patch.object(manager, "windows_discovery_info", return_value={}),
             ):
                 info = manager.server_network_info()
+            lookup.assert_not_called()
             self.assertEqual(info["username"], username)
             self.assertEqual(info["hostname"], hostname)
             self.assertEqual(info["addresses"], [{"address": "192.0.2.7", "interface": "testlan"}])
+
+    def test_saved_locations_are_private_and_never_store_credentials(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            locations = base / "config" / "locations.json"
+            cache = base / "cache" / "shares.json"
+            with patch.object(manager, "LOCATIONS_FILE", locations), patch.object(manager, "CACHE_FILE", cache):
+                manager.save_locations([{"name": "NAS", "uri": "smb://server/share"}])
+                manager.save_cached_user_shares([{"name": "Photos", "path": "/example", "kind": "usershare"}])
+                self.assertEqual(stat.S_IMODE(locations.parent.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(locations.stat().st_mode), 0o600)
+                self.assertEqual(stat.S_IMODE(cache.parent.stat().st_mode), 0o700)
+                self.assertEqual(stat.S_IMODE(cache.stat().st_mode), 0o600)
+                for uri in ("smb://user@server/share", "smb://user:password@server/share",
+                            "smb://server/share?token=secret", "smb://server/share#secret"):
+                    with self.assertRaises(ValueError):
+                        manager.save_locations([{"name": "Invalid", "uri": uri}])
+                self.assertEqual(manager.load_locations(), [{"name": "NAS", "uri": "smb://server/share"}])
+                locations.write_text('[{"name":"Legacy","uri":"smb://user:password@server/share"}]')
+                locations.chmod(0o644)
+                self.assertEqual(manager.load_locations(), [])
+                self.assertEqual(stat.S_IMODE(locations.stat().st_mode), 0o600)
+
+    def test_private_storage_does_not_follow_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            target = base / "target"
+            target.write_text("{}")
+            target.chmod(0o644)
+            link = base / "link"
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                manager.read_private_json(link)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o644)
+            folder = base / "folder"
+            folder.mkdir()
+            linked_folder = base / "linked-folder"
+            linked_folder.symlink_to(folder, target_is_directory=True)
+            with self.assertRaises(OSError):
+                manager.write_private_json(linked_folder / "data.json", {})
+            self.assertFalse((folder / "data.json").exists())
+
+    def test_discovery_install_uses_bundled_files_without_downloads(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            commands = base / "bin"
+            commands.mkdir()
+            for name in ("dirname", "install"):
+                (commands / name).symlink_to(shutil.which(name))
+            systemctl = commands / "systemctl"
+            systemctl.write_text('#!/bin/sh\n[ "$1" != is-active ]\n')
+            systemctl.chmod(0o755)
+            home = base / "home"
+            home.mkdir()
+            env = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(base / "config"), PATH=str(commands))
+            project = Path(__file__).resolve().parents[1]
+            result = subprocess.run(["/bin/sh", str(project / "install-windows-discovery.sh")],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            installed = home / ".local/lib/pop-share-manager"
+            self.assertEqual((installed / "wsdd").read_bytes(), (project / "wsdd").read_bytes())
+            self.assertTrue((installed / "wsdd-copyright").is_file())
+            self.assertTrue((base / "config/systemd/user/pop-share-windows-discovery.service").is_file())
 
     def test_samba_account_acl(self):
         sid = "S-1-5-21-1-2-3-1000"

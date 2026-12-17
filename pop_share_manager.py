@@ -18,7 +18,6 @@ import sys
 import tempfile
 import threading
 import time
-import traceback
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
@@ -182,7 +181,6 @@ def server_network_info() -> dict:
         username = ""
     return {"hostname": socket.gethostname(), "samba_name": samba_name, "workgroup": workgroup,
             "port": port, "username": username, "addresses": addresses,
-            "username_sid": samba_user_sid(username) if username else "",
             "windows_discovery": windows_discovery_info()}
 
 
@@ -316,7 +314,7 @@ def usershare_authorization_group() -> int | None:
 
 def cached_user_shares() -> list[dict[str, str]] | None:
     try:
-        data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        data = read_private_json(CACHE_FILE)
         if not isinstance(data, list):
             return None
         return [
@@ -329,14 +327,44 @@ def cached_user_shares() -> list[dict[str, str]] | None:
 
 
 def save_cached_user_shares(shares: list[dict[str, str]]) -> None:
+    try:
+        write_private_json(CACHE_FILE, shares)
+    except OSError:
+        pass
+
+
+def private_directory(directory: Path) -> None:
+    """Keep app-owned data private even if the process has a permissive umask."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        if os.fstat(descriptor).st_uid != os.getuid():
+            raise PermissionError("The app data directory is owned by another account.")
+        os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
+
+
+def read_private_json(path: Path):
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(descriptor, encoding="utf-8") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
+            raise PermissionError("The app data file is not owned by this account.")
+        os.fchmod(stream.fileno(), 0o600)
+        return json.load(stream)
+
+
+def write_private_json(path: Path, value) -> None:
+    private_directory(path.parent)
     temporary = None
     try:
-        CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CACHE_FILE.parent, delete=False) as stream:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
             temporary = Path(stream.name)
-            json.dump(shares, stream)
-        temporary.replace(CACHE_FILE)
-    except OSError:
+            json.dump(value, stream, indent=2)
+            stream.write("\n")
+        temporary.replace(path)
+    finally:
         if temporary:
             temporary.unlink(missing_ok=True)
 
@@ -484,23 +512,35 @@ def read_local_shares() -> tuple[list[dict[str, str]], list[str]]:
 
 def load_locations() -> list[dict[str, str]]:
     try:
-        value = json.loads(LOCATIONS_FILE.read_text(encoding="utf-8"))
+        value = read_private_json(LOCATIONS_FILE)
         if not isinstance(value, list):
             return []
         return [
             {"name": str(item["name"]), "uri": str(item["uri"])}
             for item in value
-            if isinstance(item, dict) and item.get("name") and item.get("uri")
+            if isinstance(item, dict) and item.get("name") and valid_saved_location(item.get("uri"))
         ]
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
 
 def save_locations(locations: list[dict[str, str]]) -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    temporary = LOCATIONS_FILE.with_suffix(".tmp")
-    temporary.write_text(json.dumps(locations, indent=2) + "\n", encoding="utf-8")
-    temporary.replace(LOCATIONS_FILE)
+    if not all(valid_saved_location(item.get("uri")) for item in locations):
+        raise ValueError("Saved SMB addresses cannot contain credentials or query parameters.")
+    write_private_json(LOCATIONS_FILE, locations)
+
+
+def valid_saved_location(uri) -> bool:
+    if not isinstance(uri, str):
+        return False
+    try:
+        parsed = urlsplit(uri)
+        return (parsed.scheme.lower() == "smb" and bool(parsed.hostname)
+                and parsed.path not in ("", "/") and parsed.username is None
+                and parsed.password is None and not parsed.query and not parsed.fragment
+                and (parsed.port is None or 0 < parsed.port <= 65535))
+    except ValueError:
+        return False
 
 
 def path_uri(path: str) -> str:
@@ -528,6 +568,9 @@ def smb_uri_contains(root: str, uri: str) -> bool:
 class ManagerWindow(Gtk.ApplicationWindow):
     def __init__(self, app: Gtk.Application):
         super().__init__(application=app)
+        settings = Gtk.Settings.get_for_display(self.get_display())
+        if settings:
+            settings.set_property("gtk-recent-files-enabled", False)
         self.set_title(APP_NAME)
         self.set_default_size(1120, 720)
         self.current_dir = Path.home()
@@ -970,19 +1013,7 @@ class ManagerWindow(Gtk.ApplicationWindow):
             if result != Gtk.ResponseType.ACCEPT:
                 dialog.destroy()
                 return
-            try:
-                parsed = urlsplit(address)
-                valid_address = (
-                    parsed.scheme.lower() == "smb"
-                    and parsed.hostname is not None
-                    and parsed.path not in ("", "/")
-                    and not parsed.username
-                    and not parsed.password
-                    and not parsed.query
-                    and not parsed.fragment
-                )
-            except ValueError:
-                valid_address = False
+            valid_address = valid_saved_location(address)
             if not label or not valid_address:
                 error.set_text("Enter a name and a valid smb://server/share address.")
                 return
@@ -1663,7 +1694,6 @@ class FileShareApplication(Gtk.Application):
         try:
             return self.handle_command_line(command_line)
         except Exception as exc:
-            traceback.print_exc()
             window = next((item for item in self.get_windows() if isinstance(item, ManagerWindow)), None)
             if window:
                 window.show_error("Could not open Files & Shares", str(exc))

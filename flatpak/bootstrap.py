@@ -18,6 +18,8 @@ FILES = (
     "windows-discovery.py",
     "windows-discovery.service",
     "install-windows-discovery.sh",
+    "wsdd",
+    "wsdd-copyright",
 )
 
 

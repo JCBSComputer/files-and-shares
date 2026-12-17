@@ -313,6 +313,11 @@ impl App {
         let discovery = &self.snapshot.server.windows_discovery;
         let discovery_status = if discovery.status.is_empty() { "unknown" } else { &discovery.status };
         content = content.push(widget::text::caption(format!("Windows discovery: {discovery_status}")));
+        if !discovery.action.is_empty() {
+            content = content.push(widget::text::caption(
+                "Enabling discovery advertises this device's name and address on the local network."
+            ));
+        }
         let mut windows_actions = widget::Row::new().spacing(5);
         if self.snapshot.server.port == 445 {
             if let Some(address) = self.snapshot.server.addresses.first() {

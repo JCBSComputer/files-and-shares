@@ -1,7 +1,8 @@
 __pycache__/
 *.py[cod]
 target/
-cosmic-applet/bin/
+cosmic-applet/bin/*
+!cosmic-applet/bin/pop-share-applet
 dist/
 /files-and-shares.flatpakrepo
 .flatpak-builder/
