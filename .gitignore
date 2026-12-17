@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+target/
+cosmic-applet/bin/
+dist/
+/files-and-shares.flatpakrepo
+.flatpak-builder/
+.DS_Store

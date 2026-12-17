@@ -1,0 +1,12 @@
+[Unit]
+Description=Windows discovery for the Samba file server
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 "%h/.local/lib/pop-share-manager/windows-discovery.py"
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

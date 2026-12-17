@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.popshare.FilesShares</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <name>Files &amp; Shares</name>
+  <summary>Browse files and manage network shares from the panel</summary>
+  <description>
+    <p>Browse local folders, inspect shared folders and connect to saved SMB locations from the COSMIC panel.</p>
+  </description>
+  <launchable type="desktop-id">org.popshare.FilesShares.desktop</launchable>
+  <provides>
+    <id>com.system76.CosmicApplet</id>
+    <binary>pop-share-applet</binary>
+  </provides>
+  <categories>
+    <category>System</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+</component>

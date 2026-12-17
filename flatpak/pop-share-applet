@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+data=/app/share/pop-share-manager
+POP_SHARE_MANAGER_SCRIPT=$(flatpak-spawn --host /usr/bin/python3 -c "$(cat "$data/bootstrap.py")" "$(cat "$data/manager.b64")")
+export POP_SHARE_MANAGER_SCRIPT
+exec /app/libexec/pop-share-applet "$@"
