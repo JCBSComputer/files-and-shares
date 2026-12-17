@@ -250,19 +250,20 @@ class ManagerTests(unittest.TestCase):
                 return results[0].stdout
 
             with patch.object(manager, "usershare_command", side_effect=isolated_command):
-                run(["add", "Photos", str(base / "folder"), "Pictures", "Everyone:R", "guest_ok=n"])
+                # The well-known SID avoids resolving "Everyone" through smbd.
+                run(["add", "Photos", str(base / "folder"), "Pictures", "S-1-1-0:R", "guest_ok=n"])
                 shares = manager.parse_usershares(run(["info", "--long"]))
                 self.assertEqual(shares[0]["name"], "Photos")
                 self.assertEqual(shares[0]["path"], str(base / "folder"))
-                run(["add", "Photos", str(base / "folder"), "Updated", "Everyone:F", "guest_ok=n"])
+                run(["add", "Photos", str(base / "folder"), "Updated", "S-1-1-0:F", "guest_ok=n"])
                 updated = manager.parse_usershares(run(["info", "--long"]))[0]
                 self.assertEqual(updated["comment"], "Updated")
-                self.assertEqual(updated["usershare_acl"], "Everyone:F,")
+                self.assertIn(updated["usershare_acl"], ("S-1-1-0:F,", "Everyone:F,"))
                 run(["delete", "Photos"])
                 self.assertEqual(manager.parse_usershares(run(["info", "--long"])), [])
 
             net = ("/usr/bin/net", "-s", str(config))
-            arguments = ["Photos", str(base / "folder"), "Pictures", "Everyone:R", "guest_ok=n"]
+            arguments = ["Photos", str(base / "folder"), "Pictures", "S-1-1-0:R", "guest_ok=n"]
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
                 self.assertEqual(manager.checked_add_share(arguments, net), 0)
