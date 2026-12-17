@@ -28,3 +28,21 @@ jobs:
           done
       - name: Run Python tests
         run: /usr/bin/python3 -B -m unittest discover -s tests -v
+
+  rust-check:
+    name: COSMIC applet check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libxkbcommon-dev libwayland-dev
+          rustup toolchain install 1.100.0 --profile minimal
+      - name: Check applet
+        run: |
+          cargo +1.100.0 check --manifest-path cosmic-applet/Cargo.toml --locked --all-targets
+          cargo +1.100.0 check --manifest-path cosmic-applet/Cargo.toml --locked --all-targets --all-features

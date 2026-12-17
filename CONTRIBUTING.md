@@ -8,10 +8,12 @@ before starting work. Submit changes through a pull request for maintainer revie
 1. Fork the repository and create a branch for your change.
 2. Keep the change focused. Explain the problem, the approach, and how you
    verified it in the pull request.
-3. Run the Python tests from the project root.
+3. Run the Python tests and check the applet from the project root.
 
    ```sh
    /usr/bin/python3 -B -m unittest discover -s tests -v
+   cargo check --manifest-path cosmic-applet/Cargo.toml --locked --all-targets
+   cargo check --manifest-path cosmic-applet/Cargo.toml --locked --all-targets --all-features
    ```
 
 4. Add tests for changed behavior. Include the steps used to test the COSMIC
@@ -34,3 +36,7 @@ before starting work. Submit changes through a pull request for maintainer revie
 
 Passing tests helps the review and cannot establish that a contribution is safe.
 Maintainers review the diff and decide whether to merge it.
+
+For public repositories, maintainers should require approval for all external
+contributors' workflow runs in GitHub Actions settings. Review the changes,
+including workflows, build scripts, and dependencies, before approving a run.
