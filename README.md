@@ -20,6 +20,19 @@ The applet needs the Freedesktop 25.08 runtime. If it is unavailable, add
 [Flathub](https://flathub.org/) to your user Flatpak installation first.
 The host needs Python GTK 4 bindings and Samba for share management.
 
+On Pop!_OS, install the host packages if they are missing.
+
+```sh
+sudo apt update
+sudo apt install python3-gi gir1.2-gtk-4.0 gvfs-backends samba pkexec iproute2
+```
+
+If you need Flathub for the runtime, add it to your user installation.
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
 The repository was re-signed for this release. To update an existing
 installation, import the new public key into its existing remote first.
 Find the remote name with `flatpak remotes --user`, then run
@@ -92,6 +105,63 @@ In **Shared Folders**, configured Samba shares are listed from `/etc/samba/smb.c
 The app checks folder ownership and permissions before saving. When Samba requires
 ownership, select a folder owned by your Linux account. Existing files retain
 their filesystem permissions, which also control access.
+
+## Connect a phone to a shared folder
+
+1. On the Pop!_OS computer, start the Samba server if it is not running.
+
+   ```sh
+   sudo systemctl enable --now smbd
+   ```
+
+2. Open **Files & Shares → Shared → Access controls**. If prompted, select
+   **Set up access controls** and authorize the system prompt. Under
+   **Samba users**, create a Samba login matching your Linux account if it
+   does not already exist. You can also create a separate login for your phone.
+3. Open **Shared → Share a Folder**. Choose a folder owned by your Linux
+   account and give the share a name.
+4. Under **Share permissions**, select the share and grant that account read or
+   read/write access. Save the permissions. Existing connections to the share
+   may close when you save.
+5. In **Shared**, choose **Mobile access** if available. Otherwise choose
+   **Details** in the panel or **Connection details** in the desktop app.
+   Use the SMB address with the LAN IP reachable from your phone. For example,
+   `smb://192.168.1.10/Photos` has server `192.168.1.10`, port `445`, and share
+   `Photos`. Use the values shown on your own computer.
+
+Connect the phone to the same local network. On the phone, use the Samba
+username and password permitted for the share.
+
+- **iPhone or iPad** — Open **Files → Browse → More → Connect to Server**.
+  Enter the server address, choose **Registered User**, sign in, then select
+  the shared folder. See [Apple's instructions](https://support.apple.com/guide/iphone/iphe9aff429a/ios).
+- **Samsung Android** — Open **My Files → Network storage → Add**, then choose
+  **Network drive (SMB)** where available. Enter the server, port and account
+  details. Select the share when prompted. See the
+  [Samsung community guide](https://community.samsung.com/in/conversations/tech-talk/Network-Storage/r2_20469486).
+- **Other Android devices** — Use a file manager that supports SMB 2/3 and add
+  the displayed SMB address and account.
+
+For an existing NAS, use its address and credentials in **Network Locations**.
+The phone must also be able to reach that NAS directly.
+
+### If the phone cannot connect
+
+- Check that the phone is on the same Wi-Fi network and that guest Wi-Fi is
+  not isolating it from the computer.
+- Check **Access controls → IP rules**. If a whitelist is set, include the
+  phone's current Wi-Fi IP or its subnet. A block rule takes priority.
+- Check **Share permissions**, the Samba password and the folder's file
+  permissions. The Linux login password and Samba password can differ.
+- If a host firewall is enabled, allow TCP port 445 only from your trusted
+  local subnet. For example, if your network is `192.168.1.0/24` and you use
+  UFW, run the following command with your actual subnet instead.
+
+  ```sh
+  sudo ufw allow from 192.168.1.0/24 to any port 445 proto tcp
+  ```
+
+  Avoid exposing SMB to the public internet.
 
 ## Access controls
 
